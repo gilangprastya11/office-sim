@@ -115,6 +115,15 @@ export function initAudio() {
   if (!timer) timer = setInterval(pump, 60);
 }
 
+// The game pauses in a background tab (no animation frames), so the soundtrack and office noise do too.
+// Suspending freezes the audio clock, so the music scheduler resumes exactly where it left off.
+if (typeof document !== 'undefined') {
+  document.addEventListener('visibilitychange', () => {
+    if (!ac) return;
+    if (document.hidden) { if (ac.state === 'running') ac.suspend(); } else if (ac.state === 'suspended') ac.resume();
+  });
+}
+
 // ---------------------------------------------------------------- volume
 export function setVolume(kind, v) {
   vols[kind] = Math.max(0, Math.min(1, v));
@@ -379,4 +388,4 @@ export function sfx(name) {
     default: break;
   }
 }
-export const musicState = () => ({ track, wantTrack, playing, step });
+export const musicState = () => ({ track, wantTrack, playing, step, ctx: ac ? ac.state : null });

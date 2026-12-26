@@ -2,7 +2,7 @@
 import { SPECIAL_TRAITS, LEGACY_PERKS } from './data.js';
 import { DEPTS, DEPT_KEYS, UPGRADES, MISSIONS, STAFF_TRAITS, POLICIES, TECH, FOCUS, FOCUS_KEYS, DAILY_GOALS } from './data.js';
 import { ZONES } from './map.js';
-import { TILE, W, H, WING_X, EXPAND_COST, COLS, FLOOR2_COST, FLOOR2_RENT, POD_COST } from './config.js';
+import { TILE, W, H, WING_X, EXPAND_COST, COLS, FLOOR2_COST, FLOOR2_RENT, POD_COST, BANKRUPT_AT } from './config.js';
 import {
   fmtTime, money, staffCount, deskCost, hasHead, payrollOf, xpNeed, activeCap, trainCost, canTrain, canResearch, AUDIT_COST, friendsOf, rivalsOf, deskCap, canBuyPod, companyValue, canSell, legacyFromValue, SELL_AT,
 } from './sim.js';
@@ -35,6 +35,8 @@ export function hud(s) {
   $('hDay').textContent = s.day;
   $('hTime').textContent = fmtTime(s.minute);
   $('hCash').textContent = money(s.cash);
+  const risk = cashRisk(s);
+  $('hCash').dataset.risk = risk;
   $('hRep').textContent = Math.floor(s.rep);
   const people = s.workers.filter((w) => !w.fired);
   $('hStaff').textContent = people.length;
@@ -166,8 +168,18 @@ export function dailyCosts(s) {
   return payrollOf(s) + 350 + desks * 35 + (s.expanded ? 400 : 0) + (s.policies.lunch ? s.workers.filter((w) => !w.fired).length * 20 : 0);
 }
 
+// How worried to be about money: 'danger' means a day with no income ends the company at closing.
+export function cashRisk(s) {
+  const costs = dailyCosts(s);
+  if (s.cash - costs < BANKRUPT_AT) return 'danger';
+  if (s.cash < costs) return 'low';
+  return 'ok';
+}
+
 function alerts(s) {
   const out = [];
+  const risk = cashRisk(s);
+  if (risk !== 'ok') out.push(`<button class="alert bad" data-act="tab" data-id="contracts"><b>${risk === 'danger' ? 'Bankruptcy risk' : 'Low cash'}</b>: closing costs ${money(dailyCosts(s))}. Below ${money(BANKRUPT_AT)} the company folds.</button>`);
   const promo = s.workers.filter((w) => w.promoReady && !w.fired);
   if (promo.length) out.push(`<button class="alert" data-act="tab" data-id="staff"><b>${promo.length}</b> ${promo.length === 1 ? 'person wants' : 'people want'} a promotion</button>`);
   const stressed = s.workers.filter((w) => w.stress > 80 && !w.fired);
@@ -517,6 +529,7 @@ export function summaryHTML(sum) {
   <div class="kv">${stats.map(([k, v, c]) => `<div><span>${k}</span><b class="${c || ''}">${v}</b></div>`).join('')}</div>
   ${sum.booksOff ? '<p class="warn"><b>Harold:</b> the books don\'t balance. Money is leaving that nobody can explain. Run an audit in the Office tab.</p>' : ''}
   ${sum.quits.length ? `<p class="warn">${esc(sum.quits.join(', '))} quit today.</p>` : ''}
+  ${sum.cash < 0 ? `<p class="warn"><b>You are in the red.</b> If cash is below ${money(BANKRUPT_AT)} at closing, the company folds. Ship a job, cut costs or let someone go.</p>` : ''}
   ${q ? `<p class="${q.ok ? 'okq' : 'warn'}"><b>Quarter ${q.n} ${q.ok ? 'target hit' : 'target missed'}.</b> ${money(q.earned)} of ${money(q.target)}. ${q.ok ? '+5 rep and a bonus.' : '−5 rep.'}</p>` : ''}
   <div class="btns spread"><span class="bank">Cash in the bank <b>${money(sum.cash)}</b></span><button data-act="nextday">Start day ${sum.day + 1}</button></div>`;
 }

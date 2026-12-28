@@ -1,5 +1,6 @@
 // Boot, fixed-timestep loop, input, and glue between the sim, renderer and UI.
 import { W, H, TILE, SIM_HZ, SAVE_KEY, OLD_SAVE_KEYS, WORK_END, WING_X } from './config.js';
+import { played } from './played.js';
 import * as sim from './sim.js';
 import { render } from './render.js';
 import * as ui from './ui.js';
@@ -536,6 +537,7 @@ function peekSave() { try { const j = rawSave(); return j ? JSON.parse(j) : null
 
 function begin() {
   demo = false;
+  played(); // counts one player on game.brainmelter.org, nowhere else
   started = true; paused = false; speed = 1;
   ui.speedButtons(speed, paused);
   ui.closeModal();
